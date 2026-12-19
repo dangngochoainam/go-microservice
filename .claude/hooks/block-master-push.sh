@@ -30,9 +30,12 @@ is_main() { [ "$1" = master ] || [ "$1" = main ]; }
 
 GIT='(^|[^[:alnum:]_-])git([[:space:]]+-C[[:space:]]+[^[:space:];&|]+)?[[:space:]]+'
 
-if grep -qE "${GIT}push([[:space:]]|$)" <<<"$cmd"; then
+# Chỉ xét refspec trong chính lệnh push, không xét cả chuỗi: `gh pr create --base master`
+# đứng sau `&&` vẫn được phép.
+push_segments="$(sed -E 's/(&&|\|\||;|\|)/\n/g' <<<"$cmd" | grep -E "${GIT}push([[:space:]]|$)" || true)"
+if [ -n "$push_segments" ]; then
   # Refspec đích là master/main: `master`, `:master`, `HEAD:refs/heads/master`.
-  if grep -qE '[[:space:]]([^[:space:]]*:)?(refs/heads/)?(master|main)([[:space:]]|$)' <<<"$cmd"; then
+  if grep -qE '[[:space:]]([^[:space:]]*:)?(refs/heads/)?(master|main)([[:space:]]|$)' <<<"$push_segments"; then
     block "Push thẳng vào master/main bị cấm trong workspace này."
   fi
   if is_main "$(current_branch)"; then
