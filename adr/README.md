@@ -16,7 +16,7 @@ Nơi ghi các quyết định chung cho cả workspace: technical, architecture,
 |---|---|---|---|
 | [0001](0001-domain-service-chi-grpc.md) | Domain service chỉ mở gRPC, HTTP public chỉ qua gm-gateway | proposed | 2026-12-05 |
 | [0002](0002-gm-core-so-huu-proto.md) | gm-core sở hữu mọi file .proto và code sinh ra | proposed | 2026-12-05 |
-| [0003](0003-gopkg-gm-core-dung-theo-path.md) | gopkg và gm-core được dùng theo path, không theo version | proposed | 2026-12-05 |
+| [0003](0003-gopkg-gm-core-dung-theo-version-tag.md) | gopkg và gm-core được dùng theo version tag, dev local bằng go.work | proposed | 2026-12-05 |
 | [0004](0004-codegen-chi-tren-host-trong-gm-core.md) | Codegen chỉ chạy trên host, chỉ trong gm-core, bằng buf | proposed | 2026-12-05 |
 | [0005](0005-giao-tiep-giua-cac-service.md) | Cách các service trong workspace giao tiếp với nhau | proposed | 2026-12-05 |
 | [0006](0006-goi-external-service.md) | Cách gọi ra external service (HTTP, gRPC, RabbitMQ, WebSocket) | proposed | 2026-12-05 |

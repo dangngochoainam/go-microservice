@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Tạo worktrees/<name>/<repo> cho mỗi repo cần cho task, checkout từ
-# origin/master mới nhất, rồi chạy `make mod` trong từng worktree.
+# origin/master mới nhất, chạy `make mod` trong từng worktree, rồi sinh
+# worktrees/<name>/go.work để các repo của task thấy code local của nhau.
 #
 #   scripts/task-start.sh <name> <repo>...
 #
-# gopkg và gm-core luôn được thêm vào: mọi go.mod dùng replace ../gopkg và
-# ../gm-core, nên chúng phải nằm cạnh repo service trong cùng thư mục task.
+# gopkg và gm-core luôn được thêm vào, để sửa thư viện và service cùng lúc mà
+# không cần release. `make mod` chạy với GOWORK=off: go.mod của mỗi repo phải
+# đúng với các version đã release, không phải với code local.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,7 +24,6 @@ if ! [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
   exit 1
 fi
 
-# gopkg, gm-core trước để make mod của service resolve được replace.
 repos=(gopkg gm-core)
 for r in "$@"; do
   [[ " ${repos[*]} " == *" $r "* ]] || repos+=("$r")
@@ -52,16 +53,21 @@ for r in "${repos[@]}"; do
 done
 
 for r in "${repos[@]}"; do
-  # Code Go sinh từ proto không được commit: gen trong gm-core trước make mod
-  # của service, vì service import nó qua replace ../gm-core.
-  if grep -q '^gen-proto:' "$task_dir/$r/Makefile" 2>/dev/null; then
-    echo "$r: make gen-proto"
-    make -C "$task_dir/$r" --no-print-directory gen-proto
-  fi
   if grep -q '^mod:' "$task_dir/$r/Makefile" 2>/dev/null; then
     echo "$r: make mod"
-    make -C "$task_dir/$r" --no-print-directory mod
+    GOWORK=off make -C "$task_dir/$r" --no-print-directory mod
   fi
 done
+
+# Sinh lại từ mọi repo đang có trong task, không chỉ repo của lần gọi này. Ghi tay
+# thay cho `go work init`, vì lệnh đó lấy version của Go trên host.
+{
+  printf 'go 1.24.0\n\nuse (\n'
+  for mod in "$task_dir"/*/go.mod; do
+    printf '\t./%s\n' "$(basename "$(dirname "$mod")")"
+  done
+  printf ')\n'
+} >"$task_dir/go.work"
+echo "go.work: $(grep -c '^[[:space:]]\./' "$task_dir/go.work") module"
 
 echo "xong: $task_dir"

@@ -2,6 +2,10 @@ worktrees/
 plans/
 reports/
 
+# go.work chỉ sống trong worktrees/<task>/, không commit vào repo nào.
+go.work
+go.work.sum
+
 # Mỗi repo con là một git repo riêng, có remote riêng.
 gopkg/
 gm-*/

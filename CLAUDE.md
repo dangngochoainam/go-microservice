@@ -35,14 +35,16 @@ Hệ quả cho file `.proto`: annotation `google.api.http` chỉ có ý nghĩa v
 
 ## Quy tắc xuyên repo
 
-**`gopkg` được dùng theo path, không theo version.** Mọi `go.mod` của service đều có `replace github.com/dangngochoainam/gopkg => ../gopkg`. Hệ quả:
+**`gopkg` và `gm-core` được dùng theo version tag.** Mọi `go.mod` ghim một git tag semver (`require github.com/dangngochoainam/gopkg v0.1.0`), không `replace` sang repo khác, không `vendor/`. Hệ quả:
 
-- Một thay đổi trong `gopkg` chỉ thấy được ở service sau khi chạy `go mod tidy && go mod vendor` trong service đó (`make mod`).
-- Các service vendor dependency (`vendor/` bị gitignore nhưng phải tồn tại thì mới build được).
-- Docker dev container phải bind-mount `../gopkg`; `gm-product/docker-compose.debug.yaml` mount nó tại `/gopkg` để replace `../gopkg` vẫn resolve được từ `/app`.
+- Clone riêng một repo là build được. Mỗi service tự chọn lúc nâng version thư viện.
+- Dev xuyên repo dùng `worktrees/<task>/go.work` do `scripts/task-start.sh` sinh: sửa `gopkg` hoặc `gm-core` thì service thấy ngay, không cần release. Checkout gốc không có `go.work` nên luôn build theo tag. Không commit `go.work`.
+- `make verify` trong worktree build theo code local. `make release-check` trong service build với `GOWORK=off`, chạy trước khi merge.
+- Module con không nằm trong `go.work` (`gm-core/tools`, `gm-product/db/golang-migrate/loader`) phải build với `GOWORK=off`; Makefile và `shmake` đã làm sẵn.
+- Dev container mount thư mục cha của repo vào `/work`, nên thấy `go.work` khi chạy từ worktree.
 - Trước khi thêm helper vào một service, đọc `gopkg/README.md` — logging, gRPC middleware, HTTP client có retry, RabbitMQ, Redis, Mongo, GORM, JWT, cursor pagination, copy struct và kiểu lỗi trung lập (`responsehelper.Error`) đều đã có sẵn ở đó. Code cross-cutting mới thuộc về `gopkg`, không thuộc về service.
 
-**`gm-core` sở hữu mọi file `.proto` và mọi package Go sinh ra từ chúng.** Không service nào tự định nghĩa hay tự generate code protobuf. Cách dùng theo path giống hệt `gopkg`: `replace github.com/dangngochoainam/gm-core => ../gm-core`, và dev container bind-mount `../gm-core:/gm-core`.
+**`gm-core` sở hữu mọi file `.proto` và mọi package Go sinh ra từ chúng.** Không service nào tự định nghĩa hay tự generate code protobuf.
 
 `gm-core` import `gopkg` (cho `apperror/`), không bao giờ ngược lại: `gopkg` là thư viện trung lập, không biết reason hay systemCode của hệ thống.
 
@@ -52,13 +54,13 @@ Mỗi service một thư mục cho mỗi version, chia thành `dto` và `service
 gm-core/proto/product/v1/dto/product.dto.proto          package product.v1.dto       messages
 gm-core/proto/product/v1/service/product.service.proto  package product.v1.service   service ProductService
 gm-core/third_party/                                    vendored google/api + buf/validate, never generated
-gm-core/application/product/v1/dto/                     generated Go, imported as productdtov1 (gitignored)
-gm-core/application/product/v1/service/                 generated Go, imported as productsvcv1 (gitignored)
+gm-core/application/product/v1/dto/                     generated Go, imported as productdtov1 (committed)
+gm-core/application/product/v1/service/                 generated Go, imported as productsvcv1 (committed)
 ```
 
 `dto` và `service` là hai proto package tách rời một cách có chủ đích: hai file trong cùng một proto package buộc phải chung `go_package`, nên không cách nào khác cho ra hai Go package thật sự. Caller chỉ dựng message thì import `dto` mà không kéo theo gRPC runtime.
 
-Một thay đổi breaking sẽ mở `proto/product/v2/` bên cạnh `v1`; cả hai đều generate, nên các service migrate độc lập. Chi tiết và bảng đặt tên đầy đủ nằm trong `gm-core/CLAUDE.md`.
+Khi `gm-core` còn `v0.x` và chưa có service nào chạy production, thay đổi breaking được sửa thẳng trong `v1` và phải tăng **minor**. Từ khi lên `v1` hoặc có production thì phải mở `proto/product/v2/` bên cạnh `v1`; cả hai đều generate, nên các service migrate độc lập. Chi tiết và bảng đặt tên đầy đủ nằm trong `gm-core/CLAUDE.md`.
 
 **Mỗi repo có CLAUDE.md riêng.** `gm-product/CLAUDE.md` giữ quy tắc layer/DI/converter cho domain service, `gm-gateway/CLAUDE.md` cho ingress, `gm-core/CLAUDE.md` cho contract protobuf, `gopkg/CLAUDE.md` cho package helper. Đọc file của repo đang sửa thay vì nhân bản quy tắc của nó vào đây.
 
@@ -89,13 +91,16 @@ go test ./loghelper/... -run TestName
 # một service (gm-product, gm-gateway, và mọi thứ derive từ chúng)
 make start        # docker compose up container debug
 make attach       # vào shell của container; mọi lệnh dưới đây chạy bên trong
-make mod          # go mod tidy && go mod vendor  — sau mỗi thay đổi ở gopkg, gm-core hoặc go.mod
+make mod          # go mod tidy  — sau khi đổi go.mod
+make release-check # build với GOWORK=off, chỉ với các tag trong go.mod — trước khi merge
 make run          # go run ./cmd/server/main.go
 make run-watch    # CompileDaemon rebuild + Delve trên :2302
 
 # gm-core (contract protobuf dùng chung)
 make tools        # build bin/buf + 3 plugin từ tools/ — gen-proto tự gọi nếu thiếu
 make gen-proto    # buf generate proto -> application/<service>/v<n>/{dto,service}/
+make check-gen    # lỗi nếu code sinh ra lệch khỏi .proto hoặc chưa git add
+make breaking     # so proto với tag gần nhất, hoặc AGAINST=<ref>
 make mod          # go mod tidy
 ```
 
@@ -118,11 +123,20 @@ Mọi bước dưới đây diễn ra trong `gm-core`, bất kể bạn bắt đ
 
 1. Sửa `gm-core/proto/<service>/v<n>/dto/<service>.dto.proto` (message) hoặc `service/<service>.service.proto` (rpc).
 2. `make gen-proto` trong `gm-core`, chạy trên host. Không nơi nào khác có target này.
-3. Chỉ commit thay đổi `.proto`. Code sinh ra (`*.pb.go`, `*.pb.gw.go` trong `application/`) bị gitignore, nên checkout gm-core nào cũng phải `make gen-proto` trước khi service `make mod` — `scripts/task-start.sh` làm sẵn cho worktree.
-4. `make mod` trong mọi service tiêu thụ để bản vendor bắt kịp.
-5. Cập nhật handler trong `internal/api/` của service đó, và lời gọi `Register<Service>ServiceHandler` trong `gm-gateway/cmd/server/main.go` nếu route có thay đổi.
+3. Cập nhật handler trong `internal/api/` của service, và lời gọi `Register<Service>ServiceHandler` trong `gm-gateway/cmd/server/main.go` nếu route có thay đổi. `go.work` của task làm code mới thấy được ngay.
+4. Commit `.proto` cùng code sinh ra trong `application/`, rồi release theo mục dưới.
 
-`gm-core` generate bằng `buf`, không phải protoc, và là repo duy nhất generate bất cứ thứ gì. Dev image của service không mang công cụ codegen nào, nên hãy chạy `make gen-proto` từ shell host trong `gm-core`, rồi `make mod` trong từng service tiêu thụ. Xem `gm-core/NOTES.md` để biết những gì còn đang hoãn.
+`gm-core` generate bằng `buf`, không phải protoc, và là repo duy nhất generate bất cứ thứ gì. Dev image của service không mang công cụ codegen nào, nên hãy chạy `make gen-proto` từ shell host trong `gm-core`, còn service nhận code qua `go.work` hoặc tag. Xem `gm-core/NOTES.md` để biết những gì còn đang hoãn.
+
+## Release thư viện
+
+Áp dụng cho `gopkg` và `gm-core`. Đổi cả hai thì release `gopkg` trước, rồi `gm-core`, rồi các service.
+
+1. Mở PR thư viện. Với `gm-core`, chạy `make check-gen` và `make breaking` trước khi merge.
+2. Merge, rồi gắn tag trên commit đã merge của `master` và push tag. Breaking hoặc tính năng mới thì tăng minor, chỉ sửa lỗi thì tăng patch.
+3. Trong service cần bản mới: `go get github.com/dangngochoainam/<repo>@<tag>`, `make mod`, `make release-check`, rồi merge PR service.
+
+Tag đã push thì không move, không xóa rồi tạo lại, vì `proxy.golang.org` đã cache nó. Tag sai thì phát hành tag mới. Các repo đang public cho tiện giai đoạn học; khi lên production phải chuyển sang private (xem ADR 0003).
 
 ## Quy trình database
 
