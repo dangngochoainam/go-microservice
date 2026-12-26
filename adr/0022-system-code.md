@@ -34,7 +34,7 @@ Mã lỗi có 5 chữ số:
 - `reason` rỗng hoặc không có trong enum thì `systemCode` = HTTP status × 100, ví dụ service chết trả `50300`.
 - Message đi kèm nằm ở sentinel trong `gm-core/apperror`, không nằm trong enum. Message dành cho người đọc; frontend rẽ nhánh theo `systemCode` hoặc `reason`, không so chuỗi message.
 
-**Thêm một mã:** thêm giá trị vào enum → `make gen-proto` → thêm sentinel vào `apperror` → `make mod` trong service dùng nó **và trong `gm-gateway`**.
+**Thêm một mã:** thêm giá trị vào enum → `make gen-proto` → thêm sentinel vào `apperror` → release tag mới của `gm-core` (tăng minor) → `go get` tag đó trong service dùng nó **và trong `gm-gateway`** (ADR 0003).
 
 ## Phương án đã cân nhắc
 
@@ -45,5 +45,5 @@ Mã lỗi có 5 chữ số:
 ## Hệ quả
 
 - Tên và số đã phát hành là contract ổn định: không đổi tên, không đổi số, không dùng lại số cũ.
-- Gateway chưa build lại với enum mới thì trả mã chung (HTTP × 100) cho reason mới, nên deploy gateway trước hoặc cùng lúc với service.
+- Gateway chưa nâng `gm-core` lên tag có mã mới thì trả mã chung (HTTP × 100) cho reason mới, nên deploy gateway trước hoặc cùng lúc với service.
 - Mã thành công khác `SUCCESS` chưa hỗ trợ, xem `gm-core/NOTES.md`.
