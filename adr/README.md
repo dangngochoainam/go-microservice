@@ -43,3 +43,4 @@ Nơi ghi các quyết định chung cho cả workspace: technical, architecture,
 | [0027](0027-build-deploy.md) | Build, compile, run và deployment | proposed | 2026-12-05 |
 | [0028](0028-tao-endpoint-cho-external-service.md) | Tạo endpoint mới cho external service gọi vào (HTTP, gRPC, RabbitMQ, WebSocket) | proposed | 2026-12-05 |
 | [0029](0029-graceful-shutdown.md) | Graceful shutdown | proposed | 2026-12-05 |
+| [0030](0030-to-chuc-code-polyrepo.md) | Tổ chức code theo polyrepo, kèm một meta-repo cho workspace | proposed | 2026-12-26 |
