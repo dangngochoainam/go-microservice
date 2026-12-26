@@ -4,7 +4,7 @@ File này hướng dẫn Claude Code (claude.ai/code) khi làm việc với code
 
 ## Workspace này là gì
 
-`go-microservice/` **không** phải một repo duy nhất. Đây là workspace gồm các thư mục ngang hàng, mỗi thư mục là một git repo, một Go module và một remote GitHub riêng dưới `github.com/dangngochoainam/`. Root là một meta-repo (`github.com/dangngochoainam/go-microservice`): chỉ chứa `CLAUDE.md`, `.claude/`, `scripts/`, `adr/` và `NOTES.md`, còn các repo con bị `.gitignore` loại ra (`gopkg/`, `gm-*/`) chứ không phải submodule. Không có `go.mod` ở root, không có build ở mức workspace.
+`go-microservice/` **không** phải một repo duy nhất. Đây là workspace gồm các thư mục ngang hàng, mỗi thư mục là một git repo, một Go module và một remote GitHub riêng dưới `github.com/dangngochoainam/`. Root là một meta-repo (`github.com/dangngochoainam/go-microservice`): chỉ chứa `CLAUDE.md`, `.claude/`, `scripts/` và `adr/`, còn các repo con bị `.gitignore` loại ra (`gopkg/`, `gm-*/`) chứ không phải submodule. Không có `go.mod` ở root, không có build ở mức workspace.
 
 | Thư mục | Module / vai trò | Trạng thái |
 |---|---|---|
