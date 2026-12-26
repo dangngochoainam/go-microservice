@@ -4,7 +4,7 @@ File này hướng dẫn Claude Code (claude.ai/code) khi làm việc với code
 
 ## Workspace này là gì
 
-`go-microservice/` **không** phải một repo duy nhất. Đây là workspace gồm các thư mục ngang hàng, mỗi thư mục là một git repo, một Go module và một remote GitHub riêng dưới `github.com/dangngochoainam/`. Không có `go.mod` ở root, không có git repo ở root, không có build ở mức workspace.
+`go-microservice/` **không** phải một repo duy nhất. Đây là workspace gồm các thư mục ngang hàng, mỗi thư mục là một git repo, một Go module và một remote GitHub riêng dưới `github.com/dangngochoainam/`. Root là một meta-repo (`github.com/dangngochoainam/go-microservice`): chỉ chứa `CLAUDE.md`, `.claude/`, `scripts/`, `adr/` và `NOTES.md`, còn các repo con bị `.gitignore` loại ra (`gopkg/`, `gm-*/`) chứ không phải submodule. Không có `go.mod` ở root, không có build ở mức workspace.
 
 | Thư mục | Module / vai trò | Trạng thái |
 |---|---|---|
@@ -16,7 +16,7 @@ File này hướng dẫn Claude Code (claude.ai/code) khi làm việc với code
 | `gm-auth/`, `gm-entity/` | repo rỗng, vai trò chưa chốt | repo rỗng |
 | `gm-web/` | Frontend | repo rỗng |
 
-Chỉ `gopkg` đã có commit; các repo còn lại có remote và nhánh `main` chưa sinh commit nào. Repo rỗng là scaffold: dựng domain service mới thì copy `gm-product`, dựng ingress thì copy `gm-gateway`, rồi cắt bớt phần không dùng.
+`gopkg`, `gm-core`, `gm-gateway` và `gm-product` đã có code; các repo còn lại mới có commit `init` trên nhánh `master`. Repo rỗng là scaffold: dựng domain service mới thì copy `gm-product`, dựng ingress thì copy `gm-gateway`, rồi cắt bớt phần không dùng.
 
 ## Kiến trúc mục tiêu
 
@@ -137,8 +137,6 @@ Schema sinh ra từ struct entity của GORM, không viết SQL tay. Atlas diff 
 5. `./shmake apply`.
 
 `db/golang-migrate/loader/` là một **Go module riêng**, tách khỏi service. Credential lấy từ `export-env.local.sh`, file này không commit.
-
-Lỗi đã biết ở `gm-product`: `db/golang-migrate/loader/main.go` đăng ký `entities.Job`, nhưng `db/entities/` chỉ định nghĩa `Product` và `BaseModel`, nên `./shmake build` không compile được. Hoặc thêm entity còn thiếu, hoặc bỏ tham chiếu đó trước khi chạy migration.
 
 ## Cấu hình
 

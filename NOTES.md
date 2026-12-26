@@ -1,0 +1,1 @@
+if gm-core change contract api from version v1 to version v2 then how services use it? Need to redeploy or hold old version
