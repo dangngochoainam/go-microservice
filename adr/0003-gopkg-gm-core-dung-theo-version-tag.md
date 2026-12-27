@@ -26,8 +26,12 @@ Ban đầu mọi `go.mod` dùng `replace ... => ../gopkg` và `../gm-core`, kèm
 ## Hệ quả
 
 - Release theo thứ tự `gopkg` → `gm-core` → service.
-- `make verify` build theo code local; `make release-check` (`GOWORK=off`) mới chứng minh service build được với version đã release.
-- `make check-gen` và `make breaking` hiện chạy tay, và `make breaking` chỉ là cảnh báo.
+- Cần ba lệnh kiểm tra, mỗi lệnh chặn một loại lỗi mà cách dùng tag sinh ra. Hiện cả ba chạy tay, và `make breaking` chỉ là cảnh báo.
+  - `make release-check` (service): `go.work` che mất việc quên release thư viện hoặc quên nâng version, nên local vẫn chạy còn build deploy thì hỏng. `make verify` build theo code local nên không bắt được; lệnh này build với `GOWORK=off`, chỉ với version đã release.
+  - `make check-gen` (`gm-core`): `go get` lấy nguyên trạng code trong tag và không chạy codegen. Sửa `.proto` mà quên generate hoặc quên `git add` thì tag chứa code cũ.
+  - `make breaking` (`gm-core`): các service nâng version và deploy ở thời điểm khác nhau, nên contract cũ và mới có thể chạy cùng lúc. Đổi số hay kiểu của field có thể làm bên dùng bản cũ đọc sai hoặc mất dữ liệu mà build không báo lỗi. Lệnh này chỉ xem `.proto`, không bắt được thay đổi breaking trong `gopkg` hay `apperror/`.
+- Thêm field vào message mà gateway trả cho client thì phải nâng `gm-core` ở cả `gm-gateway`, nếu không client không thấy field đó.
+- `go mod tidy` không dùng `go.work`: service import một package thư viện chưa release thì `make mod` lỗi cho tới khi có tag.
 - Khi có CI và production phải siết lại:
   - đưa `check-gen`, `breaking`, `release-check` vào CI, `breaking` thành bước chặn, breaking phải mở `v2`;
   - thêm bot nâng dependency (Renovate hoặc Dependabot);
