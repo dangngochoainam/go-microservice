@@ -68,7 +68,7 @@ Khi `gm-core` còn `v0.x` và chưa có service nào chạy production, thay đ�
 
 Mọi module đều khai báo **go 1.24.0**, không module nào có dòng `toolchain`, và dev container là `golang:1.24-alpine`. Giữ dòng `go` đồng bộ giữa `gopkg/go.mod`, `gm-core/go.mod`, `gm-gateway/go.mod`, `gm-product/go.mod` và `gm-product/db/golang-migrate/loader/go.mod`.
 
-Binary tại `/usr/local/go` vẫn là 1.23.0, nhưng `GOTOOLCHAIN` là `auto` nên Go tự tải và chạy toolchain mà module yêu cầu. `go build` và `go test` phía host chạy bình thường; `go version` báo 1.23.0 khi ở ngoài module và 1.24.0 khi ở trong module. Đây là hành vi đúng, không phải lỗi cấu hình.
+Go trên host cần từ 1.24.0 trở lên. Bản cũ hơn vẫn build được ở terminal nhờ `GOTOOLCHAIN=auto`, nhưng `gopls` trong editor sẽ báo `go.work requires go >= 1.24.0`, vì nó gọi Go với `GO111MODULE=auto` và chế độ này không tự chuyển toolchain.
 
 **Codegen là việc chạy phía host, và chỉ diễn ra trong `gm-core`.** Máy chỉ cần có Go, không cài thêm gì: `buf` và ba code generator được pin bằng tool directive trong `gm-core/tools/go.mod`, và `make gen-proto` tự build chúng vào `gm-core/bin/` nếu còn thiếu. Không chỗ nào cần protoc, và sau lần bootstrap đầu tiên thì generate không cần mạng. Dev image của service (`gm-product/Dockerfile.debug`, `gm-gateway/Dockerfile.debug`) chỉ mang thứ để chạy và debug service: Atlas, Delve, CompileDaemon. Không service nào có target `gen-proto`, vì không bao giờ generate gì vào repo service.
 
@@ -155,3 +155,10 @@ Schema sinh ra từ struct entity của GORM, không viết SQL tay. Atlas diff 
 ## Cấu hình
 
 Config là một khối YAML nhúng trong `configs/config.go` làm giá trị mặc định, ghi đè bằng biến môi trường qua Viper. Key lồng nhau dùng `__` làm dấu phân cách: `database_postgres.host` tương ứng `DATABASE_POSTGRES__HOST`. Copy `.env.example` thành `.env` cho từng service — bắt buộc, không phải tùy chọn: default trong `gm-product/configs/config.go` đang ghi số port phía host (`grpc_port: 50060`), còn port thật trong container là `50050` và chỉ đến từ `.env`.
+
+Quy tắc khi thêm key, lý do ở ADR 0019:
+
+- App chỉ dùng struct `Config` nhận qua DI. Đọc env, file hay SDK là việc của `gopkg/confighelper`; không gọi `os.Getenv` ở nơi khác.
+- Default chỉ cho tham số tinh chỉnh (timeout, retry, port lắng nghe). Địa chỉ, tài khoản và secret không có default, gắn `validate:"required"`.
+- Secret khai báo kiểu `confighelper.Secret`, chỉ `.Reveal()` ở `internal/diregistry`.
+- Không rẽ nhánh theo tên môi trường. Cần hành vi khác nhau thì thêm một key config, như `log_level`.
