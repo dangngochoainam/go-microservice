@@ -12,7 +12,7 @@ Câu hỏi cần trả lời:
 - Ghi ra đâu: console, file, DB, hệ thống tập trung? Chọn theo env thế nào?
 - Log những gì (request/response, trace ID), che dữ liệu nhạy cảm thế nào?
 
-Hiện trạng: `gopkg` có `loghelper`.
+Hiện trạng: `gopkg` có `loghelper`. Mức log do key config `log_level` (`LOG_LEVEL`) quyết định, không theo tên môi trường (ADR 0019).
 
 Liên quan: ADR 0014, ADR 0019
 
